@@ -6,6 +6,11 @@ __pycache__/
 # C extensions
 *.so
 
+# models ml
+src/models
+.idea
+
+
 # Distribution / packaging
 .Python
 build/
