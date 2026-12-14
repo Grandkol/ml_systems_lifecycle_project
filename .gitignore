@@ -10,6 +10,11 @@ __pycache__/
 src/models
 .idea
 
+# MLflow
+mlflow.db
+mlflow.db-*
+mlruns/
+mlartifacts/
 
 # Distribution / packaging
 .Python
