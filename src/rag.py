@@ -23,9 +23,11 @@ class RAG:
         ).read_text(encoding="utf-8")
 
     def build_context(self, documents: list[dict]) -> str:
-        return "\n\n---\n\n".join(
+        context = "\n\n---\n\n".join(
             doc["context_text"] for doc in documents
         )
+        return context
+
 
     def validate_context(self, question: str, context: str) -> dict:
         result = self.llm.generate(
