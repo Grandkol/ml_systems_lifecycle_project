@@ -17,7 +17,8 @@ class LocalQwen:
             model_path,
             dtype="auto",
             device_map="auto",
-            local_files_only=True
+            local_files_only=True,
+            use_kernels=False,
         )
         self.model.eval()
 

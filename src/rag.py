@@ -8,18 +8,22 @@ from src.retrieval import Retriever
 class RAG:
 
     def __init__(
-        self,
-        llm: LocalQwen,
-        retriever: Retriever,
-        prompt_template: str,
-        top_k: int = 4
+            self,
+            llm: LocalQwen,
+            retriever: Retriever,
+            prompt_template: str,
+            top_k: int = 4,
+            validator_prompt: str | None = None,
     ):
         self.llm = llm
         self.retriever = retriever
         self.prompt_template = prompt_template
         self.top_k = top_k
-        self.validator_prompt = Path(
-            "../prompts/context_validator.txt"
+
+        self.validator_prompt = validator_prompt or (
+                Path(__file__).resolve().parent
+                / "prompts"
+                / "validator_release.txt"
         ).read_text(encoding="utf-8")
 
     def build_context(self, documents: list[dict]) -> str:
