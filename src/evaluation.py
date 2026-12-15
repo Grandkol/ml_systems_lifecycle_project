@@ -23,3 +23,63 @@ def calculate_metrics(df: pd.DataFrame) -> dict:
         "total_output_tokens": df["output_tokens"].sum(),
     }
 
+def hit_at_k(
+    expected_ids: list[int],
+    retrieved_ids: list[int],
+    k: int
+) -> set[int]:
+    relevant = set(expected_ids) & set(retrieved_ids[:k])
+    return int(bool(relevant))
+
+def recall_at_k(
+    expected_ids: list[int],
+    retrieved_ids: list[int],
+    k: int
+) -> float:
+    relevant = set(expected_ids) & set(retrieved_ids[:k])
+    return len(relevant) / len(set(expected_ids)) if expected_ids else 0.0
+
+def reciprocal_rank(
+    expected_ids: list[int],
+    retrieved_ids: list[int],
+    k: int
+) -> float:
+    for rank, doc_id in enumerate(retrieved_ids[:k], start=1):
+        if doc_id in expected_ids:
+            return 1 / rank
+
+    return 0.0
+
+def calculate_retrieval_metrics(df: pd.DataFrame) -> dict:
+    metrics = {}
+
+    for k in [1, 3, 5]:
+
+        metrics[f"hit_at_{k}"] = df.apply(
+            lambda row: hit_at_k(
+                row["expected_ids"],
+                row["retrieved_ids"],
+                k
+            ),
+            axis=1
+        ).mean()
+
+        metrics[f"recall_at_{k}"] = df.apply(
+            lambda row: recall_at_k(
+                row["expected_ids"],
+                row["retrieved_ids"],
+                k
+            ),
+            axis=1
+        ).mean()
+
+    metrics["mrr_at_5"] = df.apply(
+        lambda row: reciprocal_rank(
+            row["expected_ids"],
+            row["retrieved_ids"],
+            5
+        ),
+        axis=1
+    ).mean()
+
+    return metrics
