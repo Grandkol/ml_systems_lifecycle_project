@@ -1,8 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-for f in pipeline/run.py pipeline/quality_gate.py dags/rag_release.py src/eval/cases_v2.jsonl examples/rag_v6_reviewed.csv examples/test_only.csv; do
-  [[ -f "$f" ]] || { echo "Не найден $f. Проверь распаковку minimal_pipeline.zip и airflow_step.zip"; exit 1; }
+required_files=(
+  pipeline/run.py
+  pipeline/quality_gate.py
+  dags/rag_release.py
+  src/eval/cases_v2.jsonl
+  examples/rag_v6_reviewed.csv
+  examples/test_only.csv
+)
+for file in "${required_files[@]}"; do
+  if [[ ! -f "$file" ]]; then
+    printf 'Для запуска Airflow нужен файл %s\n' "$file" >&2
+    exit 1
+  fi
 done
 mkdir -p src/artifacts/airflow
 if docker container inspect rag-airflow >/dev/null 2>&1; then

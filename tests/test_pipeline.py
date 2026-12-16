@@ -4,37 +4,48 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from pipeline.quality_gate import ROOT, REFUSAL
+from pipeline.quality_gate import REFUSAL, ROOT
 from pipeline.run import run
 
 
 class TestPipeline(unittest.TestCase):
     def setUp(self):
-        tmp = TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name)
+        scratch = TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name)
         self.cases = ROOT / "src/eval/cases_v2.jsonl"
         self.rows = []
-        # Синтетические данные для проверки логики. Не оценка модели.
+        # Первые семь ответов получают по одному баллу, чтобы итог был ровно 29.
         for line in self.cases.read_text(encoding="utf-8-sig").splitlines():
             if not line.strip():
                 continue
-            c = json.loads(line)
-            e = c["expected"]
-            invalid = c["category"] == "invalid_input"
-            refuse = e["outcome"] == "insufficient_context"
-            self.rows.append(dict(id=c["id"], category=c["category"], version="test-only",
-                                  question=str(c["input"]["question"]), request_id=c["id"],
-                                  http_status=e["http_status"], api_ok=1, outcome=e["outcome"],
-                                  detail="Ошибка ввода" if invalid else "",
-                                  answer="" if invalid else REFUSAL if refuse else "Пример",
-                                  score="" if invalid else 1 if int(c["id"][-2:]) <= 7 else 2))
-        self.by_id = {r["id"]: r for r in self.rows}
+            case = json.loads(line)
+            expected = case["expected"]
+            invalid = case["category"] == "invalid_input"
+            refuse = expected["outcome"] == "insufficient_context"
+            answer = REFUSAL if refuse else "Пример"
+            score = 1 if int(case["id"][-2:]) <= 7 else 2
+            self.rows.append(
+                dict(
+                    id=case["id"],
+                    category=case["category"],
+                    version="test-only",
+                    question=str(case["input"]["question"]),
+                    request_id=case["id"],
+                    http_status=expected["http_status"],
+                    api_ok=1,
+                    outcome=expected["outcome"],
+                    detail="Ошибка ввода" if invalid else "",
+                    answer="" if invalid else answer,
+                    score="" if invalid else score,
+                )
+            )
+        self.by_id = {row["id"]: row for row in self.rows}
 
     def execute(self):
         path = self.root / "test.csv"
-        with path.open("w", newline="", encoding="utf-8") as f:
-            writer = csv.DictWriter(f, fieldnames=self.rows[0])
+        with path.open("w", newline="", encoding="utf-8") as csv_file:
+            writer = csv.DictWriter(csv_file, fieldnames=self.rows[0])
             writer.writeheader()
             writer.writerows(self.rows)
         return run(path, self.cases, self.root)
@@ -56,7 +67,9 @@ class TestPipeline(unittest.TestCase):
 
     def test_wrong_outcome_above_threshold(self):
         self.by_id["ml-01"]["score"] = 2
-        self.by_id["ml-13"].update(outcome="insufficient_context", answer=REFUSAL, score=0)
+        self.by_id["ml-13"].update(
+            outcome="insufficient_context", answer=REFUSAL, score=0
+        )
         self.by_id["ml-02"]["score"] = 2
         self.assertEqual(self.execute(), 1)
         self.assertFalse(list(self.root.glob("*/release.json")))

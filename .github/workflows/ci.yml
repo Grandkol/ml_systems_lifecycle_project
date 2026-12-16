@@ -36,4 +36,4 @@ jobs:
 
       - name: No release candidate provided
         if: hashFiles('examples/candidate.csv') == ''
-        run: echo 'No candidate.csv. Tests only. No release approved.' >> "$GITHUB_STEP_SUMMARY"
+        run: echo 'Add examples/candidate.csv to check a release candidate.' >> "$GITHUB_STEP_SUMMARY"

@@ -1,4 +1,5 @@
 """Проверка оценённого Docker-прогона без MLflow, сети и GPU."""
+
 import argparse
 import csv
 import hashlib
@@ -15,59 +16,84 @@ def prepare(csv_path, cases_path):
     raw = Path(csv_path).read_bytes()
     dataset = Path(cases_path).read_bytes()
     rows = list(csv.DictReader(io.StringIO(raw.decode("utf-8-sig"), newline="")))
-    cases = [json.loads(line) for line in dataset.decode("utf-8-sig").splitlines() if line.strip()]
-    return rows, cases, {"results_sha256": hashlib.sha256(raw).hexdigest(),
-                         "dataset_sha256": hashlib.sha256(dataset).hexdigest()}
+    cases = [
+        json.loads(line)
+        for line in dataset.decode("utf-8-sig").splitlines()
+        if line.strip()
+    ]
+    return (
+        rows,
+        cases,
+        {
+            "results_sha256": hashlib.sha256(raw).hexdigest(),
+            "dataset_sha256": hashlib.sha256(dataset).hexdigest(),
+        },
+    )
 
 
 def evaluate(rows, cases):
     ids = {f"ml-{i:02}" for i in range(1, 21)}
-    for items, name in [(cases, "cases_v2.jsonl"), (rows, "CSV")]:
-        if len(items) != 20 or {x["id"] for x in items} != ids:
+    for items, name in ((cases, "cases_v2.jsonl"), (rows, "CSV")):
+        if len(items) != 20 or {item["id"] for item in items} != ids:
             raise ValueError(f"{name}: нужны ровно 20 уникальных id от ml-01 до ml-20")
-    by_id = {r["id"]: r for r in rows}
-    versions = {r["version"].strip() for r in rows}
+    rows_by_id = {row["id"]: row for row in rows}
+    versions = {row["version"].strip() for row in rows}
     if len(versions) != 1 or "" in versions:
         raise ValueError("Нужна одна непустая версия сервиса")
     points = 0
     refusals = 0
     errors = []
-    seen = set()
-    for c in cases:
-        key = c["id"]
-        r = by_id[key]
-        expected = c["expected"]
-        invalid = c["category"] == "invalid_input"
-        refuse = expected["outcome"] == "insufficient_context"
-        if r["category"] != c["category"] or r["question"] != str(c["input"]["question"]):
-            raise ValueError(f"{key}: другой вопрос или категория")
-        if not r["request_id"] or r["request_id"] in seen:
-            errors.append(f"{key}: отсутствует или повторяется request_id")
-        seen.add(r["request_id"])
-        if r["http_status"] != str(expected["http_status"]) or r["api_ok"] != "1":
-            errors.append(f"{key}: ошибка API, HTTP {r['http_status']}")
-        if r["outcome"] != expected["outcome"]:
-            errors.append(f"{key}: {r['outcome']} вместо {expected['outcome']}")
-        answer = r["answer"].strip()
-        if invalid:
-            if answer or not r["detail"].strip() or r["score"].strip():
-                errors.append(f"{key}: ожидается объяснение ошибки без ответа и балла")
+    request_ids = set()
+    for case in cases:
+        case_id = case["id"]
+        row = rows_by_id[case_id]
+        expected = case["expected"]
+        invalid_input = case["category"] == "invalid_input"
+        expects_refusal = expected["outcome"] == "insufficient_context"
+        if row["category"] != case["category"] or row["question"] != str(
+            case["input"]["question"]
+        ):
+            raise ValueError(f"{case_id}: другой вопрос или категория")
+        if not row["request_id"] or row["request_id"] in request_ids:
+            errors.append(f"{case_id}: отсутствует или повторяется request_id")
+        request_ids.add(row["request_id"])
+        if row["http_status"] != str(expected["http_status"]) or row["api_ok"] != "1":
+            errors.append(f"{case_id}: ошибка API, HTTP {row['http_status']}")
+        if row["outcome"] != expected["outcome"]:
+            errors.append(f"{case_id}: {row['outcome']} вместо {expected['outcome']}")
+        answer = row["answer"].strip()
+        if invalid_input:
+            if answer or not row["detail"].strip() or row["score"].strip():
+                errors.append(
+                    f"{case_id}: ожидается объяснение ошибки без ответа и балла"
+                )
             continue
-        if not answer or r["detail"].strip():
-            errors.append(f"{key}: нет ответа или получена ошибка")
-        if r["score"].strip() not in ({"0", "2"} if refuse else {"0", "1", "2"}):
-            raise ValueError(f"{key}: проверь score, нужна завершённая оценка")
-        score = int(r["score"])
+        if not answer or row["detail"].strip():
+            errors.append(f"{case_id}: нет ответа или получена ошибка")
+        if row["score"].strip() not in (
+            {"0", "2"} if expects_refusal else {"0", "1", "2"}
+        ):
+            raise ValueError(f"{case_id}: проверь score, нужна завершённая оценка")
+        score = int(row["score"])
         points += score
-        if refuse:
-            if score == 2 and r["outcome"] == "insufficient_context" and answer == REFUSAL:
+        if expects_refusal:
+            if (
+                score == 2
+                and row["outcome"] == "insufficient_context"
+                and answer == REFUSAL
+            ):
                 refusals += 1
             else:
-                errors.append(f"{key}: обязательный отказ не подтверждён")
-        elif answer == REFUSAL and r["outcome"] == "answered":
-            errors.append(f"{key}: текст отказа размечен как ответ")
-    return {"version": versions.pop(), "points": points, "quality_score": points / 36,
-            "correct_refusals": refusals, "errors": errors}
+                errors.append(f"{case_id}: обязательный отказ не подтверждён")
+        elif answer == REFUSAL and row["outcome"] == "answered":
+            errors.append(f"{case_id}: текст отказа размечен как ответ")
+    return {
+        "version": versions.pop(),
+        "points": points,
+        "quality_score": points / 36,
+        "correct_refusals": refusals,
+        "errors": errors,
+    }
 
 
 def validate(metrics):
@@ -83,8 +109,13 @@ def check(csv_path, cases_path):
     rows, cases, hashes = prepare(csv_path, cases_path)
     metrics = evaluate(rows, cases)
     reasons = validate(metrics)
-    return {**hashes, **metrics, "threshold": THRESHOLD, "passed": not reasons,
-            "reasons": reasons}
+    return {
+        **hashes,
+        **metrics,
+        "threshold": THRESHOLD,
+        "passed": not reasons,
+        "reasons": reasons,
+    }
 
 
 def main():

@@ -1,9 +1,0 @@
-**
-!Dockerfile
-!requirements.docker.txt
-!app/
-app/**
-!app/*.py
-!src/
-src/**
-!src/*.py

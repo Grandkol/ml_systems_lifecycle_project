@@ -1,4 +1,5 @@
 """Запускается из корня проекта. Публикация в CI не выполняется."""
+
 import argparse
 import hashlib
 import os
@@ -9,21 +10,28 @@ from pipeline.quality_gate import check
 
 def report(message):
     print(message, flush=True)
-    if os.getenv("GITHUB_STEP_SUMMARY"):
-        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as file:
+    summary_path = os.getenv("GITHUB_STEP_SUMMARY")
+    if summary_path:
+        with open(summary_path, "a", encoding="utf-8") as file:
             print(message + "\n", file=file)
 
 
-def verify(filename, should_pass):
+def verify(filename, expected_pass):
     result = check(Path("examples") / filename, Path("src/eval/cases_v2.jsonl"))
     if filename == "candidate.csv":
-        demo_hash = hashlib.sha256(Path("examples/test_only.csv").read_bytes()).hexdigest()
+        demo_hash = hashlib.sha256(
+            Path("examples/test_only.csv").read_bytes()
+        ).hexdigest()
         if result["version"] == "test-only" or result["results_sha256"] == demo_hash:
             raise SystemExit("Синтетический пример не подходит для выпуска")
     status = "PASS" if result["passed"] else "BLOCKED"
-    report(f"**{filename}** — {status}, {result['points']}/36 ({result['quality_score']:.2%})")
-    if result["passed"] != should_pass:
-        raise SystemExit("Неожиданный результат проверки. " + " | ".join(result["reasons"]))
+    report(
+        f"**{filename}** — {status}, {result['points']}/36 ({result['quality_score']:.2%})"
+    )
+    if result["passed"] != expected_pass:
+        raise SystemExit(
+            "Неожиданный результат проверки. " + " | ".join(result["reasons"])
+        )
     return result
 
 

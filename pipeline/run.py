@@ -1,18 +1,21 @@
 """Локальный pipeline по готовым оценкам. Запуск из корня проекта."""
+
 import argparse
 import csv
 import json
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from .quality_gate import ROOT, THRESHOLD, prepare, evaluate, validate
+from .quality_gate import ROOT, THRESHOLD, evaluate, prepare, validate
 
 
 def save(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
-    with NamedTemporaryFile("w", dir=path.parent, encoding="utf-8", delete=False) as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-    Path(f.name).replace(path)
+    with NamedTemporaryFile(
+        "w", dir=path.parent, encoding="utf-8", delete=False
+    ) as temp_file:
+        json.dump(data, temp_file, ensure_ascii=False, indent=2)
+    Path(temp_file.name).replace(path)
 
 
 def publish(report, directory):
@@ -25,12 +28,19 @@ def run(csv_path, cases_path, output):
     rows, cases, hashes = prepare(csv_path, cases_path)
     metrics = evaluate(rows, cases)
     reasons = validate(metrics)
-    report = {**metrics, **hashes, "threshold": THRESHOLD,
-              "passed": not reasons, "reasons": reasons}
-    key = hashes["results_sha256"][:16] + "-" + hashes["dataset_sha256"][:16]
-    directory = Path(output) / key
+    report = {
+        **metrics,
+        **hashes,
+        "threshold": THRESHOLD,
+        "passed": not reasons,
+        "reasons": reasons,
+    }
+    report_key = hashes["results_sha256"][:16] + "-" + hashes["dataset_sha256"][:16]
+    directory = Path(output) / report_key
     save(directory / "gate.json", report)
-    print(f"{metrics['version']}  {metrics['points']}/36  {metrics['quality_score']:.2%}")
+    print(
+        f"{metrics['version']}  {metrics['points']}/36  {metrics['quality_score']:.2%}"
+    )
     print("Отчёт:", directory / "gate.json")
     if reasons:
         print("BLOCKED", *reasons, sep="\n- ")

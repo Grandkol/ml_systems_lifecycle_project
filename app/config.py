@@ -22,8 +22,8 @@ VERSION = os.getenv("RAG_VERSION", "local-dev")
 
 
 def check_config():
-    missing = [p for p in (MODEL / "config.json", INDEX, CHUNKS, PROMPT, VALIDATOR)
-               if not p.is_file()]
+    required_files = (MODEL / "config.json", INDEX, CHUNKS, PROMPT, VALIDATOR)
+    missing = [path for path in required_files if not path.is_file()]
     if missing:
         raise FileNotFoundError("Не найдены файлы:\n" + "\n".join(map(str, missing)))
     if TOP_K < 1 or not VERSION.strip():

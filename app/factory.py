@@ -3,6 +3,7 @@ from . import config
 
 def build_rag():
     config.check_config()
+    # Import the model stack only when starting the real service.
     from src.llm import LocalQwen
     from src.rag import RAG
     from src.retrieval import Retriever

@@ -34,7 +34,7 @@ def create_app(rag, version: str | None = None) -> FastAPI:
 
     @app.middleware("http")
     async def log_request(request: Request, call_next):
-        start = time.perf_counter()
+        started = time.perf_counter()
         request.state.request_id = uuid4().hex
         status = 500
         try:
@@ -43,14 +43,18 @@ def create_app(rag, version: str | None = None) -> FastAPI:
             response.headers["X-Request-ID"] = request.state.request_id
             return response
         finally:
-            logger.info(json.dumps({
-                "request_id": request.state.request_id,
-                "method": request.method,
-                "route": getattr(request.scope.get("route"), "path", "unknown"),
-                "status": status,
-                "version": version,
-                "duration_ms": round((time.perf_counter() - start) * 1000, 2),
-            }))
+            logger.info(
+                json.dumps(
+                    {
+                        "request_id": request.state.request_id,
+                        "method": request.method,
+                        "route": getattr(request.scope.get("route"), "path", "unknown"),
+                        "status": status,
+                        "version": version,
+                        "duration_ms": round((time.perf_counter() - started) * 1000, 2),
+                    }
+                )
+            )
 
     @app.exception_handler(RequestValidationError)
     async def invalid_input(request: Request, exc: RequestValidationError):
@@ -60,10 +64,16 @@ def create_app(rag, version: str | None = None) -> FastAPI:
             "string_too_long": f"Максимальная длина вопроса — {limit} символов.",
             "missing": "Укажите поле question.",
         }
-        reason = messages.get(exc.errors()[0]["type"], "Проверьте формат JSON и поле question.")
-        return JSONResponse(status_code=422, content={
-            "detail": reason, "request_id": request.state.request_id, "version": version
-        })
+        error_type = exc.errors()[0]["type"]
+        reason = messages.get(error_type, "Проверьте формат JSON и поле question.")
+        return JSONResponse(
+            status_code=422,
+            content={
+                "detail": reason,
+                "request_id": request.state.request_id,
+                "version": version,
+            },
+        )
 
     @app.get("/health")
     def health():
@@ -75,17 +85,24 @@ def create_app(rag, version: str | None = None) -> FastAPI:
 
     @app.post("/ask", response_model=Answer)
     def ask(payload: Question, request: Request):
+        request_id = request.state.request_id
         try:
             with model_lock:
                 result = rag.generate(payload.question)
-            return Answer(answer=result["answer"], version=version,
-                          request_id=request.state.request_id)
+            return Answer(
+                answer=result["answer"], version=version, request_id=request_id
+            )
         except Exception as error:
-            logger.error("request_id=%s error_type=%s", request.state.request_id,
-                         type(error).__name__)
-            return JSONResponse(status_code=500, content={
-                "detail": "Ошибка генерации ответа.", "version": version,
-                "request_id": request.state.request_id,
-            })
+            logger.error(
+                "request_id=%s error_type=%s", request_id, type(error).__name__
+            )
+            return JSONResponse(
+                status_code=500,
+                content={
+                    "detail": "Ошибка генерации ответа.",
+                    "version": version,
+                    "request_id": request_id,
+                },
+            )
 
     return app
