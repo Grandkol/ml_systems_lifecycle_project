@@ -1,0 +1,39 @@
+name: RAG CI
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Install test dependencies
+        run: python -m pip install -r requirements-ci.txt
+
+      - name: API and pipeline tests
+        run: |
+          test -f tests/test_api.py
+          test -f tests/test_pipeline.py
+          python -m unittest discover -s tests -v
+
+      - name: Quality gate regression tests
+        run: python ci_gate.py
+
+      - name: Candidate quality gate
+        if: hashFiles('examples/candidate.csv') != ''
+        run: python ci_gate.py --candidate
+
+      - name: No release candidate provided
+        if: hashFiles('examples/candidate.csv') == ''
+        run: echo 'No candidate.csv. Tests only. No release approved.' >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,14 @@
+{
+  "source": "demo",
+  "results_sha256": "0892770a42325ebf0bd759aeae2757d005aea9719012755578019dae05573db4",
+  "dataset_sha256": "f2044283305361530e0e7fb37659092cc1e5510977fc6a5ec56eaa0a812fd60c",
+  "version": "test-only",
+  "points": 29,
+  "quality_score": 0.8055555555555556,
+  "correct_refusals": 3,
+  "errors": [],
+  "passed": true,
+  "threshold": 0.8,
+  "reasons": [],
+  "synthetic": true
+}
