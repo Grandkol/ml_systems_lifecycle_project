@@ -1,0 +1,35 @@
+{
+  "source": "server_logs",
+  "version": "rag_qwen_v6",
+  "route": "POST /ask",
+  "requests": 3,
+  "status_counts": {
+    "200": 1,
+    "422": 2
+  },
+  "errors_5xx": 0,
+  "rate_5xx": 0.0,
+  "mean_2xx_seconds": 4.815,
+  "p95_2xx_seconds": 4.815,
+  "alerts": [],
+  "examples": [
+    {
+      "request_id": "066c8b6f94d34fa4ad86aef25ced2f02",
+      "version": "rag_qwen_v6",
+      "status": 200,
+      "duration_ms": 4814.56
+    },
+    {
+      "request_id": "118c945b18394fd4bff0481cdf57a8d9",
+      "version": "rag_qwen_v6",
+      "status": 422,
+      "duration_ms": 0.5
+    },
+    {
+      "request_id": "4ae2804109584d9b8c6aff6eefbee444",
+      "version": "rag_qwen_v6",
+      "status": 422,
+      "duration_ms": 0.29
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "source": "client_csv",
+  "version": "rag_qwen_v6",
+  "route": "POST /ask",
+  "requests": 20,
+  "status_counts": {
+    "200": 18,
+    "422": 2
+  },
+  "errors_5xx": 0,
+  "rate_5xx": 0.0,
+  "mean_2xx_seconds": 3.196,
+  "p95_2xx_seconds": 6.125,
+  "alerts": [],
+  "examples": [
+    {
+      "request_id": "eb896fe8ce6349b0a4a87ad7f6c9c2a6",
+      "version": "rag_qwen_v6",
+      "status": 200,
+      "duration_ms": 263.7304610107094
+    },
+    {
+      "request_id": "b6a9da83071742a2b542ac48156c2b10",
+      "version": "rag_qwen_v6",
+      "status": 200,
+      "duration_ms": 288.6271780007519
+    },
+    {
+      "request_id": "6268c9dcf11241c4bfd1257caddd21b7",
+      "version": "rag_qwen_v6",
+      "status": 200,
+      "duration_ms": 386.4266219898127
+    },
+    {
+      "request_id": "957140a60eb54906a4229301a36e12d5",
+      "version": "rag_qwen_v6",
+      "status": 422,
+      "duration_ms": 2.296547987498343
+    },
+    {
+      "request_id": "c86ef140df5a494b93010288797f60e2",
+      "version": "rag_qwen_v6",
+      "status": 422,
+      "duration_ms": 2.0242719911038876
+    }
+  ]
+}

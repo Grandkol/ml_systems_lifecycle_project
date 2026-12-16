@@ -1,24 +1,21 @@
-# FastAPI для локального RAG
+# Проверка FastAPI из ноутбука
 
-Из корня проекта в активном окружении WSL выполни
+Если в ядре уже загружен объект `rag`, можно проверить API на нём. Для самостоятельного запуска сервиса с весами с диска см. [README](README.md#fastapi).
+
+Из корня проекта в активном окружении проверь API-тесты. Для них нужны FastAPI и HTTPX из `requirements-ci.txt`.
 
 ```bash
-python -m pip install fastapi uvicorn httpx
 python -m unittest discover -s tests -p test_api.py -v
 ```
 
-В ноутбуке, где уже создан финальный объект rag, выполни ячейку ниже.
-Укажи идентификатор именно того запуска MLflow, из которого взята конфигурация rag.
-Переменная MAX_QUESTION_LENGTH задаёт лимит символов после удаления крайних пробелов.
-Файл .env сам по себе не загружается.
+В ноутбуке, где уже есть `rag` и `cases`, укажи Run ID конфигурации и выполни несколько запросов через TestClient.
 
 ```python
-import os
 from app.api import create_app
 from fastapi.testclient import TestClient
 
-os.environ["RAG_VERSION"] = input("Run ID финального запуска MLflow: ").strip()
-app = create_app(rag)
+run_id = input("Run ID конфигурации RAG: ").strip()
+app = create_app(rag, version=run_id)
 with TestClient(app) as client:
     print(client.get("/health").json())
     print(client.get("/version").json())
@@ -29,25 +26,23 @@ with TestClient(app) as client:
             assert response.status_code == case["expected"]["http_status"]
 ```
 
-Проверь содержание ответов, включая отказ на ml-18. Код 200 сам по себе не означает правильный отказ.
+На `ml-18` проверь и текст ответа. Случай пройден, если модель отказалась отвечать по существу. `ml-19` и `ml-20` должны дать HTTP 422.
 
-## Запуск локального сервера в том же ядре
+## Запуск Uvicorn в том же ядре
 
 ```python
-import uvicorn
 from threading import Thread
+
+import uvicorn
 
 server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=8000, access_log=False))
 thread = Thread(target=server.run, daemon=True)
 thread.start()
 ```
 
-После запуска открой http://127.0.0.1:8000/docs. В POST /ask выбери Try it out и отправь
-`{"question":"Что такое Dropout?"}`. Обычные access-логи отключены, middleware пишет
-время, маршрут, статус, версию и request_id без текста запроса и ответа.
-Не запускай ячейку сервера повторно до его остановки.
+В Swagger выбери `POST /ask`, нажми **Try it out** и отправь `{"question":"Что такое Dropout?"}`. Сервис пишет в журнал маршрут, статус, время, версию и `request_id`. [Swagger](http://127.0.0.1:8000/docs)
 
-## Остановка сервера
+Перед повторным запуском этой ячейки останови сервер.
 
 ```python
 server.should_exit = True
@@ -55,5 +50,4 @@ thread.join(timeout=10)
 print("Сервер остановлен", not thread.is_alive())
 ```
 
-Сервер работает, пока живо ядро ноутбука. Для запуска в Docker понадобится отдельная
-функция инициализации модели и индекса при старте приложения.
+Чтобы освободить видеопамять перед запуском Docker или отдельного Uvicorn, заверши ядро ноутбука.
