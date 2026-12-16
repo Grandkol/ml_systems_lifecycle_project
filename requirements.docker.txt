@@ -1,0 +1,16 @@
+torch==2.15.0
+transformers==5.27.1
+accelerate==1.16.0
+sentence-transformers==6.3.0
+faiss-cpu==1.16.1
+pandas==3.1.2
+numpy==2.5.5
+fastapi==0.168.0
+pydantic==2.14.4
+uvicorn==0.56.0
+python-dotenv==1.2.4
+huggingface-hub==2.7.0
+tokenizers==0.23.3
+safetensors==0.8.0
+scikit-learn==1.10.0
+scipy==1.18.1
